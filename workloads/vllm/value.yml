@@ -39,7 +39,7 @@ spec:
       containers:
       - name: sglang
         image: lmsysorg/sglang:v0.5.23
-        command: ["python3", "-m", "sglang.launch_server"]
+        command: ["sglang", "serve"]
         args:
         - --model-path=cyankiwi/Qwen3.5-9B-AWQ-4bit
         - --served-model-name=qwen3.5-9b
