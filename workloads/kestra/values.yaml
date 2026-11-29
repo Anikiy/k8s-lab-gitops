@@ -1,0 +1,52 @@
+s3Emulator:
+  image: { repository: versity/versitygw, tag: v1.1.0 }
+  storage: { size: 20Gi }
+  sidecar: { enabled: false, size: 10Gi }
+ 
+kestra:
+  fullnameOverride: kestra
+  common:
+    extraEnvFrom:
+      - secretRef: { name: kestra-db }        # POSTGRES_PASSWORD, создаём руками (не в git)
+    initContainers:
+      - name: ensure-kestra-bucket
+        image: amazon/aws-cli:2.15.57
+        command: ["sh","-lc"]
+        env:
+          - { name: AWS_ACCESS_KEY_ID,     valueFrom: { secretKeyRef: { name: versitygw-root, key: ROOT_ACCESS_KEY } } }
+          - { name: AWS_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: versitygw-root, key: ROOT_SECRET_KEY } } }
+          - { name: AWS_DEFAULT_REGION, value: eu-west-1 }
+          - { name: S3_ENDPOINT_URL, value: "http://versitygw:7070" }
+          - { name: BUCKET, value: kestra }
+        args:
+          - |
+            set -euo pipefail
+            for i in $(seq 1 60); do
+              aws --endpoint-url "$S3_ENDPOINT_URL" s3api list-buckets >/dev/null 2>&1 && break
+              sleep 2
+            done
+            aws --endpoint-url "$S3_ENDPOINT_URL" s3api head-bucket --bucket "$BUCKET" >/dev/null 2>&1 \
+              || aws --endpoint-url "$S3_ENDPOINT_URL" s3 mb "s3://$BUCKET"
+  configurations:
+    application:
+      datasources:
+        postgres:
+          url: jdbc:postgresql://<ВАШ-ХОСТ>:5432/kestra   # IP вашей БД или svc, если в кластере
+          driverClassName: org.postgresql.Driver
+          username: kestra
+          password: ${POSTGRES_PASSWORD}
+      kestra:
+        queue: { type: postgres }
+        repository: { type: postgres }
+        storage:
+          type: s3
+          s3:
+            endpoint: "http://versitygw:7070"
+            region: eu-west-1
+            bucket: kestra
+            access-key: kestra
+            secret-key: "ChangeMe#1234"    # = versitygw-root из templates/secret.yaml, поменяйте оба
+            force-path-style: true
+  dind:
+    enabled: true
+    mode: insecure

@@ -1,0 +1,7 @@
+apiVersion: v2
+name: kestra-lab
+version: 0.1.0
+dependencies:
+  - name: kestra
+    repository: https://helm.kestra.io
+    version: "2.0.13"   # актуальная на 24.11.2026, проверьте: helm search repo kestra/kestra --versions
