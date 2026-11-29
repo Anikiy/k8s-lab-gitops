@@ -41,7 +41,7 @@ spec:
         image: lmsysorg/sglang:v0.5.23
         command: ["sglang", "serve"]
         args:
-        - --model-path=cyankiwi/Qwen3.5-9B-AWQ-4bit
+        - --model-path=Qwen/Qwen3.5-9B
         - --served-model-name=qwen3.5-9b
         - --host=0.0.0.0
         - --port=8000
