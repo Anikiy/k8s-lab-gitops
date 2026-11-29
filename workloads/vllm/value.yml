@@ -41,7 +41,7 @@ spec:
         image: lmsysorg/sglang:v0.5.23
         command: ["sglang", "serve"]
         args:
-        - --model-path=cyankiwi/Qwen3.5-9B-AWQ-4bit
+        - --model-path=/models/hub/models--cyankiwi--Qwen3.5-9B-AWQ-4bit
         - --served-model-name=qwen3.5-9b
         - --host=0.0.0.0
         - --port=8000
@@ -60,6 +60,7 @@ spec:
         - { name: HF_HOME, value: /models }
         - { name: OMP_NUM_THREADS, value: "4" }
         - { name: HF_TOKEN, valueFrom: { secretKeyRef: { name: hf-token, key: token } } }
+        - { name: HF_HUB_OFFLINE, value: "1" }
         resources:
           claims:
           - name: gpu
