@@ -74,7 +74,7 @@ spec:
         startupProbe:
           httpGet: { path: /health, port: 8000 }
           periodSeconds: 15
-          failureThreshold: 60          # первый старт: + AWQ-декомпрессия + CUDA-graph capture
+          failureThreshold: 240          # первый старт: + AWQ-декомпрессия + CUDA-graph capture
         readinessProbe:
           httpGet: { path: /health, port: 8000 }
           periodSeconds: 10
