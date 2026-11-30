@@ -31,7 +31,7 @@ kestra:
     application:
       datasources:
         postgres:
-          url: jdbc:postgresql://<ВАШ-ХОСТ>:5432/kestra   # IP вашей БД или svc, если в кластере
+          url: jdbc:postgresql://10.10.10.61:5432,10.10.10.62:5432,10.10.10.63:5432/kestra?targetServerType=primary   # IP вашей БД или svc, если в кластере
           driverClassName: org.postgresql.Driver
           username: kestra
           password: ${POSTGRES_PASSWORD}
