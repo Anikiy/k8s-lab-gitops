@@ -75,13 +75,18 @@ spec:
         startupProbe:
           httpGet: { path: /health, port: 8000 }
           periodSeconds: 15
-          failureThreshold: 240          # первый старт: + AWQ-декомпрессия + CUDA-graph capture
+          failureThreshold: 240      # 1 час на первый старт
+          timeoutSeconds: 5
         readinessProbe:
           httpGet: { path: /health, port: 8000 }
           periodSeconds: 10
+          failureThreshold: 3
+          timeoutSeconds: 5
         livenessProbe:
           httpGet: { path: /health, port: 8000 }
           periodSeconds: 30
+          failureThreshold: 5        # 5×30s = 2.5 мин страйка вместо 90 сек
+          timeoutSeconds: 5
       volumes:
       - name: models
         hostPath: { path: /var/lib/hf-cache, type: DirectoryOrCreate }  # кеш уже лежит от vllm — веса не перекачиваем
