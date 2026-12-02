@@ -56,6 +56,8 @@ spec:
         - --tool-call-parser=qwen25
         - --enable-metrics
         - --trust-remote-code
+        - --reasoning-config
+        - '{"toggle_param": "enable_thinking", "default_enabled": false}'
         env:
         - { name: HF_HOME, value: /models }
         - { name: OMP_NUM_THREADS, value: "4" }
