@@ -57,7 +57,7 @@ spec:
         - --enable-metrics
         - --trust-remote-code
         - --reasoning-config
-        - '{"toggle_param": "enable_thinking", "default_enabled": false}'
+        - --default-chat-template-kwargs '{"enable_thinking": false}'
         env:
         - { name: HF_HOME, value: /models }
         - { name: OMP_NUM_THREADS, value: "4" }
