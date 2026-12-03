@@ -1,0 +1,21 @@
+use_default_settings: true
+general:
+  contact_url: "mailto:agents@cluster.local"
+server:
+  secret_key: "014b4431bfd8668b84d73a1a997f7ca48657e655267cdb0f5f110bf74fbdaa4e"
+  bind_address: "0.0.0.0"
+  port: 8080
+  limiter: true
+  image_proxy: false
+  public_instance: false
+valkey:
+  url: valkey://searxng-valkey:6379/0
+search:
+  formats:
+    - html
+    - json
+engines:
+  - name: ahmia
+    disabled: true
+  - name: torch
+    disabled: true
