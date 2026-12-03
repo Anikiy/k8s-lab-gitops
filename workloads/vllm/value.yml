@@ -56,8 +56,7 @@ spec:
         - --tool-call-parser=qwen25
         - --enable-metrics
         - --trust-remote-code
-        - --reasoning-config
-        - --default-chat-template-kwargs '{"enable_thinking": false}'
+        - --default-chat-template-kwargs={"enable_thinking":false}
         env:
         - { name: HF_HOME, value: /models }
         - { name: OMP_NUM_THREADS, value: "4" }
