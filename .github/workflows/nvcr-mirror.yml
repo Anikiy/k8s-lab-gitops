@@ -20,6 +20,9 @@ jobs:
           - nvidia/k8s/container-toolkit:v1.20.2
           - nvidia/k8s/dcgm-exporter:4.7.0-4.9.0-distroless
           - nvidia/dra-driver-nvidia-gpu:v0.5.1
+          # --- Triton для ASR-пайпа (GigaAM) ---
+          - nvidia/tritonserver:26.11-py3            # последний Triton: CUDA 13.1, нужен драйвер >= 590.44 (ваш 595.91.07 ок)
+          - nvidia/tritonserver:24.10-py3            # версия, на которой собран официальный Dockerfile GigaAM triton_scripts
     steps:
       - name: Install skopeo
         run: sudo apt-get update -qq && sudo apt-get install -y -qq skopeo
