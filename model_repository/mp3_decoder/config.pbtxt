@@ -1,0 +1,19 @@
+name: "mp3_decoder"
+backend: "python"
+max_batch_size: 0
+
+input [
+  { name: "audio_bytes" data_type: TYPE_UINT8 dims: [-1] }
+]
+
+output [
+  { name: "AUDIO"        data_type: TYPE_FP32   dims: [-1] },
+  { name: "AUDIO_LENGTH" data_type: TYPE_INT64  dims: [-1] },
+  { name: "STREAM_ID"    data_type: TYPE_STRING dims: [-1] },
+  { name: "START"        data_type: TYPE_BOOL   dims: [-1] },
+  { name: "END"          data_type: TYPE_BOOL   dims: [-1] },
+  { name: "STREAMING"    data_type: TYPE_BOOL   dims: [-1] }
+]
+
+# декодирование аудио — чистый CPU: масштабируем числом инстансов
+instance_group [{ kind: KIND_CPU, count: 4 }]

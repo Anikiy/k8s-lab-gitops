@@ -1,0 +1,96 @@
+apiVersion: v1
+kind: Namespace
+metadata: { name: llm }   # общий ns инференса; после удаления приложения vllm останется владельцем asr
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: asr-single-gpu    # свой шаблон, чтобы не делить владение с vllm (single-gpu)
+  namespace: llm
+spec:
+  spec:
+    devices:
+      requests:
+      - name: gpu
+        exactly:
+          deviceClassName: gpu.nvidia.com
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gigaam-asr
+  namespace: llm
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: gigaam-asr }
+  template:
+    metadata:
+      labels: { app: gigaam-asr }
+      # annotations:                      # если prometheus собирает по аннотациям
+      #   prometheus.io/scrape: "true"
+      #   prometheus.io/port: "8002"
+      #   prometheus.io/path: "/metrics"
+    spec:
+      # если пакет gigaam-triton в ghcr приватный — раскомментируй (pod-level):
+      # imagePullSecrets:
+      # - name: ghcr-secret
+      nodeSelector:
+        kubernetes.io/hostname: gpu-worker-1
+      tolerations:
+      - { key: nvidia.com/gpu, operator: Exists, effect: NoSchedule }
+      resourceClaims:
+      - name: gpu
+        resourceClaimTemplateName: asr-single-gpu
+      containers:
+      - name: triton
+        image: ghcr.io/anikiy/gigaam-triton:v4-ctc-r1   # тег из workflow build-gigaam-triton
+        imagePullPolicy: IfNotPresent
+        command: ["tritonserver"]
+        args:
+        - --model-repository=/models
+        - --model-control-mode=none
+        env:
+        - { name: OMP_NUM_THREADS, value: "4" }
+        resources:
+          claims:
+          - name: gpu
+          requests: { cpu: "2", memory: 4Gi }
+          limits: { memory: 12Gi }        # python-бэкенды (mp3 decode + dual_backend/torch) прожорливее vllm
+        ports:
+        - { containerPort: 8000 }   # HTTP  (ensemble asr_mp3, /v2/health/*)
+        - { containerPort: 8001 }   # gRPC
+        - { containerPort: 8002 }   # prometheus-метрики Triton (/metrics)
+        volumeMounts:
+        - { name: shm, mountPath: /dev/shm }   # python backend работает через shm
+        startupProbe:
+          httpGet: { path: /v2/health/ready, port: 8000 }
+          periodSeconds: 15
+          failureThreshold: 40      # ~10 мин на загрузку моделей (ONNX в памяти образа — быстро)
+          timeoutSeconds: 5
+        readinessProbe:
+          httpGet: { path: /v2/health/ready, port: 8000 }
+          periodSeconds: 10
+          failureThreshold: 3
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet: { path: /v2/health/live, port: 8000 }
+          periodSeconds: 30
+          failureThreshold: 5       # 5x30s = 2.5 мин страйка вместо 90 сек
+          timeoutSeconds: 5
+      volumes:
+      - name: shm
+        emptyDir: { medium: Memory, sizeLimit: 2Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gigaam-asr
+  namespace: llm
+spec:
+  selector: { app: gigaam-asr }
+  ports:
+  - { name: http,    port: 8000, targetPort: 8000 }
+  - { name: grpc,    port: 8001, targetPort: 8001 }
+  - { name: metrics, port: 8002, targetPort: 8002 } 

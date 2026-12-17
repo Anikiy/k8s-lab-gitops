@@ -1,0 +1,42 @@
+name: "asr_mp3"
+platform: "ensemble"
+max_batch_size: 0
+
+input [
+  { name: "audio_bytes" data_type: TYPE_UINT8 dims: [-1] }
+]
+
+output [
+  { name: "RAW_TEXT" data_type: TYPE_STRING dims: [-1] },
+  { name: "E2E_TEXT" data_type: TYPE_STRING dims: [-1] }
+]
+
+ensemble_scheduling {
+  step [
+    {
+      model_name: "mp3_decoder"
+      model_version: -1
+      input_map { key: "audio_bytes" value: "audio_bytes" }
+      output_map { key: "AUDIO"        value: "AUDIO" }
+      output_map { key: "AUDIO_LENGTH" value: "AUDIO_LENGTH" }
+      output_map { key: "STREAM_ID"    value: "STREAM_ID" }
+      output_map { key: "START"        value: "START" }
+      output_map { key: "END"          value: "END" }
+      output_map { key: "STREAMING"    value: "STREAMING" }
+    },
+    {
+      # GIGAAM_MODEL_NAME подставляет workflow (sed) на фактическое имя
+      # каталога, сгенерированное run_convert_onnx.py (v4_ctc_dual_dynamic_cuda)
+      model_name: "GIGAAM_MODEL_NAME"
+      model_version: -1
+      input_map { key: "AUDIO"        value: "AUDIO" }
+      input_map { key: "AUDIO_LENGTH" value: "AUDIO_LENGTH" }
+      input_map { key: "STREAM_ID"    value: "STREAM_ID" }
+      input_map { key: "START"        value: "START" }
+      input_map { key: "END"          value: "END" }
+      input_map { key: "STREAMING"    value: "STREAMING" }
+      output_map { key: "RAW_TEXT" value: "RAW_TEXT" }
+      output_map { key: "E2E_TEXT" value: "E2E_TEXT" }
+    }
+  ]
+}
