@@ -88,6 +88,7 @@ kind: Service
 metadata:
   name: gigaam-asr
   namespace: llm
+  labels: { app: gigaam-asr }
 spec:
   selector: { app: gigaam-asr }
   ports:
