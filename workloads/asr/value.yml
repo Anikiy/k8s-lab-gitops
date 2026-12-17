@@ -28,10 +28,10 @@ spec:
   template:
     metadata:
       labels: { app: gigaam-asr }
-      # annotations:                      # если prometheus собирает по аннотациям
-      #   prometheus.io/scrape: "true"
-      #   prometheus.io/port: "8002"
-      #   prometheus.io/path: "/metrics"
+      annotations:                      # если prometheus собирает по аннотациям
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8002"
+        prometheus.io/path: "/metrics"
     spec:
       # если пакет gigaam-triton в ghcr приватный — раскомментируй (pod-level):
       # imagePullSecrets:
