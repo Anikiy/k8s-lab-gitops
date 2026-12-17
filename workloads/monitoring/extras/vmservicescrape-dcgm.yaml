@@ -13,3 +13,18 @@ spec:
   endpoints:
     - port: gpu-metrics
       interval: 30s
+
+
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: gigaam-asr
+  namespace: llm
+spec:
+  selector:
+    matchLabels: { app: gigaam-asr }
+  endpoints:
+  - port: metrics      # имя порта в Service (8002)
+    path: /metrics
+    interval: 15s
