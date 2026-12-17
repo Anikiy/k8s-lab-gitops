@@ -95,3 +95,16 @@ spec:
   - { name: http,    port: 8000, targetPort: 8000 }
   - { name: grpc,    port: 8001, targetPort: 8001 }
   - { name: metrics, port: 8002, targetPort: 8002 } 
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: gigaam-asr
+  namespace: llm
+spec:
+  selector:
+    matchLabels: { app: gigaam-asr }
+  endpoints:
+  - port: metrics      # имя порта в Service (8002)
+    path: /metrics
+    interval: 15s
