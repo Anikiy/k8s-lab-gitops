@@ -2,8 +2,9 @@ name: "asr_mp3"
 platform: "ensemble"
 max_batch_size: 0
 
+# вход STRING/BYTES: клиент шлёт один элемент = весь mp3-файл байтами
 input [
-  { name: "audio_bytes" data_type: TYPE_UINT8 dims: [-1] }
+  { name: "audio_bytes" data_type: TYPE_STRING dims: [1] }
 ]
 
 output [
