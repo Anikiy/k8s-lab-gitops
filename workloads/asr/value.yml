@@ -45,7 +45,7 @@ spec:
         resourceClaimTemplateName: asr-single-gpu
       containers:
       - name: triton
-        image: ghcr.io/anikiy/gigaam-triton:v4-ctc-r3   # тег из workflow build-gigaam-triton
+        image: ghcr.io/anikiy/gigaam-triton:v4-ctc-r4   # тег из workflow build-gigaam-triton
         imagePullPolicy: IfNotPresent
         command: ["tritonserver"]
         args:
