@@ -1,0 +1,35 @@
+controller:
+  hostNetwork: true
+  service:
+    type: ClusterIP
+  admissionWebhooks:
+    enabled: false
+  config:
+    use-forwarded-headers: "true"
+    compute-full-forwarded-for: "true"
+    use-proxy-protocol: "false"
+  
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: false
+  
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  nodeSelector: {}
+  tolerations: []
+  
+  ingressClassResource:
+    name: nginx
+    enabled: true
+    default: true
+    controllerValue: "k8s.io/ingress-nginx"
+
+defaultBackend:
+  enabled: false
