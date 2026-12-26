@@ -1,0 +1,12 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: keycloak-tls
+spec:
+  secretName: keycloak-tls        # то же имя, что в ingress
+  issuerRef: { name: openbao, kind: ClusterIssuer }
+  dnsNames: [{{ .Values.keycloak.hostname | quote }}]
+  duration: 168h                  # 7 дней
+  renewBefore: 48h                # ротация за 2 суток до истечения
+  privateKey:
+    rotationPolicy: Always        # новый ключ при каждом продлении

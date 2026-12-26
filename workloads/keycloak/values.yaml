@@ -1,0 +1,21 @@
+# workloads/keycloak/values.yaml
+openbao:
+  storeName: openbao
+  keycloakPath: ml-platform/keycloak
+  pgPath: postgres/pg-lab
+  dbProperty: kc_password        # имя поля пароля в вашем секрете PG
+
+keycloak:
+  image: quay.io/keycloak/keycloak:26.8.4   # актуальный патч с security-фиксами
+  hostname: keycloak.lab.local
+  adminUser: kcadmin
+
+db:
+  host: "10.10.10.20"   # ЗАМЕНИТЬ: адрес pg-lab, доступный из pod-сети
+  port: 5432
+  name: keycloak
+  user: keycloak
+
+ingress:
+  className: nginx      # ЗАМЕНИТЬ под ваш ingress-controller
+  tlsSecret: keycloak-tls

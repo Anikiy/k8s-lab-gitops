@@ -1,0 +1,35 @@
+fullnameOverride: external-secrets   # SA = external-secrets, под неё роль в OpenBao
+installCRDs: true
+
+# Поды НЕ читают /etc/hosts нод — резолвим bao через hostAliases пода
+hostAliases:
+  - ip: "10.10.10.11"
+    hostnames: ["bao-1.lab.local"]
+  - ip: "10.10.10.12"
+    hostnames: ["bao-2.lab.local"]
+  - ip: "10.10.10.13"
+    hostnames: ["bao-3.lab.local"]
+
+extraObjects:
+  - apiVersion: external-secrets.io/v1
+    kind: ClusterSecretStore
+    metadata:
+      name: openbao
+    spec:
+      provider:
+        vault:
+          server: "https://bao-1.lab.local:8200"
+          path: "kv-lab"          # mount; в remoteRef ключи БЕЗ kv-lab и без data/
+          version: "v2"
+          caProvider:
+            type: Secret
+            name: openbao-ca      # создан bootstrap-скриптом
+            key: ca.crt
+            namespace: external-secrets
+          auth:
+            kubernetes:
+              mountPath: "kubernetes"
+              role: "external-secrets"
+              serviceAccountRef:
+                name: "external-secrets"
+                namespace: external-secrets
