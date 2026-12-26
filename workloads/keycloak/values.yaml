@@ -11,7 +11,7 @@ keycloak:
   adminUser: kcadmin
 
 db:
-  host: "10.10.10.20"   # ЗАМЕНИТЬ: адрес pg-lab, доступный из pod-сети
+  host: "10.10.10.61"   # ЗАМЕНИТЬ: адрес pg-lab, доступный из pod-сети
   port: 5432
   name: keycloak
   user: keycloak
