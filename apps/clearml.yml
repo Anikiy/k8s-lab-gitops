@@ -3,22 +3,30 @@ kind: Application
 metadata:
   name: clearml
   namespace: argocd
-  finalizers: [resources-finalizer.argocd.argoproj.io]
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
   sources:
     - repoURL: https://clearml.github.io/clearml-helm-charts
       chart: clearml
-      targetRevision: 7.15.0
+      targetRevision: 7.0.15
       helm:
-        valueFiles: [$values/workloads/clearml/values.yaml]
+        valueFiles:
+          - $values/workloads/clearml/values.yaml
     - repoURL: https://github.com/Anikiy/k8s-lab-gitops
       targetRevision: main
       path: workloads/clearml-extra
     - repoURL: https://github.com/Anikiy/k8s-lab-gitops
       targetRevision: main
       ref: values
-  destination: { server: https://kubernetes.default.svc, namespace: clearml }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: clearml
   syncPolicy:
-    automated: { prune: true, selfHeal: true }
-    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
