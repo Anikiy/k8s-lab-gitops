@@ -5,6 +5,11 @@ clearml:
   clientConfigurationFilesUrl: "https://files.clearml.lab.local"
 
 apiserver:
+  image:
+    registry: docker.io
+    repository: clearml/server
+    tag: latest
+    pullPolicy: IfNotPresent
   prepopulateEnabled: false
   service: { type: ClusterIP }
   ingress: { enabled: false }
@@ -35,11 +40,21 @@ apiserver:
     - { name: CLEARML__SERVICES___ELASTIC__HTTP_AUTH__PASSWORD, valueFrom: { secretKeyRef: { name: clearml-env, key: OS_PASS } } }
 
 fileserver:
+  image:
+    registry: docker.io
+    repository: clearml/server
+    tag: latest
+    pullPolicy: IfNotPresent
   service: { type: ClusterIP }
   ingress: { enabled: false }
   storage: { enabled: true, data: { size: 20Gi } }   # S3 подключим после старта сервера
 
 webserver:
+  image:
+    registry: docker.io
+    repository: clearml/server
+    tag: latest
+    pullPolicy: IfNotPresent
   service: { type: ClusterIP }
   ingress: { enabled: false }
   extraEnvs:
