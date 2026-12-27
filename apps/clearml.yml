@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: clearml
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  sources:
+    - repoURL: https://allegroai.github.io/clearml-helm-charts/
+      chart: clearml
+      targetRevision: 7.0.15
+      helm:
+        valueFiles: [$values/workloads/clearml/values.yaml]
+    - repoURL: https://github.com/Anikiy/k8s-lab-gitops
+      targetRevision: main
+      path: workloads/clearml-extra
+    - repoURL: https://github.com/Anikiy/k8s-lab-gitops
+      targetRevision: main
+      ref: values
+  destination: { server: https://kubernetes.default.svc, namespace: clearml }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]

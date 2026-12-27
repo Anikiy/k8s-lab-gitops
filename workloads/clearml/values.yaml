@@ -1,0 +1,45 @@
+clearml:
+  existingSecret: clearml-keys
+  cookieDomain: ".clearml.lab.local"
+  clientConfigurationApiUrl: "https://api.clearml.lab.local"
+  clientConfigurationFilesUrl: "https://files.clearml.lab.local"
+
+apiserver:
+  prepopulateEnabled: false
+  service: { type: ClusterIP }
+  ingress: { enabled: false }
+  additionalVolumes:
+    - { name: mongo-tls, secret: { secretName: clearml-mongo-tls } }
+    - { name: os-certs,  secret: { secretName: clearml-opensearch } }
+  additionalVolumeMounts:
+    - { name: mongo-tls, mountPath: /etc/clearml/mongo-tls, readOnly: true }
+    - { name: os-certs,  mountPath: /etc/clearml/certs,   readOnly: true }
+  extraEnvs:
+    # Mongo: полный URI (креды+TLS) из секрета, переопределяет конфиг чарта
+    - { name: CLEARML__SERVICES__MONGODB__AUTH,    valueFrom: { secretKeyRef: { name: clearml-env, key: MONGO_AUTH_URI } } }
+    - { name: CLEARML__SERVICES__MONGODB__BACKEND, valueFrom: { secretKeyRef: { name: clearml-env, key: MONGO_BACKEND_URI } } }
+    # OpenSearch: host/port из externalServices ниже; auth+TLS здесь
+    - { name: CLEARML__SERVICES___ELASTIC__USE_SSL,      value: "false" }
+    - { name: CLEARML__SERVICES___ELASTIC__VERIFY_CERTS, value: "false" }
+    - { name: CLEARML__SERVICES___ELASTIC__HTTP_AUTH__USERNAME, valueFrom: { secretKeyRef: { name: clearml-env, key: OS_USER } } }
+    - { name: CLEARML__SERVICES___ELASTIC__HTTP_AUTH__PASSWORD, valueFrom: { secretKeyRef: { name: clearml-env, key: OS_PASS } } }
+
+fileserver:
+  service: { type: ClusterIP }
+  ingress: { enabled: false }
+  storage: { enabled: true, data: { size: 20Gi } }   # S3 подключим после старта сервера
+
+webserver:
+  service: { type: ClusterIP }
+  ingress: { enabled: false }
+  extraEnvs:
+    - { name: WEBSERVER__fileBaseUrl, value: "https://files.clearml.lab.local/" }
+    - { name: WEBSERVER__useFilesProxy, value: "true" }
+
+externalServices:
+  elasticsearchConnectionString: '[{"host":"opensearch-spoof","port":9200}]'
+  redisHost: "clearml-dragonfly"
+  redisPort: 6379
+mongodb: { enabled: false }
+elasticsearch: { enabled: false }
+dragonfly: { enabled: true }

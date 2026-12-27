@@ -1,0 +1,292 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: opensearch-spoof-conf, annotations: { argocd.argoproj.io/sync-wave: "0" } }
+data:
+  nginx.conf: |
+    events {}
+    http {
+      client_max_body_size 0;
+      server {
+        listen 8080;
+        # ES7 product-check: поддельный корневой ответ
+        location = / {
+          default_type application/json;
+          add_header X-Elastic-Product Elasticsearch always;
+          return 200 '{"name":"mon-logs","cluster_name":"lab-obs","cluster_uuid":"spoof","version":{"number":"7.10.2","build_flavor":"default","build_type":"tar","build_hash":"0","build_date":"2021-01-01T00:00:00.000Z","build_snapshot":false,"lucene_version":"8.7.0","minimum_wire_compatibility_version":"6.8.0","minimum_index_compatibility_version":"6.0.0-beta1"},"tagline":"You Know, for Search"}';
+        }
+        # всё остальное -> реальный OpenSearch
+        location / {
+          proxy_pass https://10.10.10.51:9200;
+          proxy_ssl_trusted_certificate /etc/nginx/obs-ca.pem;
+          proxy_ssl_verify off;           # lab; позже включите с proxy_ssl_name
+          proxy_ssl_server_name on;
+          proxy_set_header Authorization $http_authorization;
+          proxy_set_header Host $host;
+          proxy_hide_header X-Elastic-Product;
+          add_header X-Elastic-Product Elasticsearch always;
+          proxy_read_timeout 300s;
+          proxy_send_timeout 300s;
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: opensearch-spoof, annotations: { argocd.argoproj.io/sync-wave: "0" } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: opensearch-spoof } }
+  template:
+    metadata: { labels: { app: opensearch-spoof } }
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports: [ { containerPort: 8080 } ]
+          volumeMounts:
+            - { name: conf,   mountPath: /etc/nginx/nginx.conf, subPath: nginx.conf }
+            - { name: obs-ca, mountPath: /etc/nginx/obs-ca.pem, subPath: ca }
+          readinessProbe:
+            tcpSocket: { port: 8080 }
+            initialDelaySeconds: 2
+      volumes:
+        - { name: conf,   configMap: { name: opensearch-spoof-conf } }
+        - { name: obs-ca, secret: { secretName: clearml-opensearch } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: opensearch-spoof, annotations: { argocd.argoproj.io/sync-wave: "0" } }
+spec:
+  selector: { app: opensearch-spoof }
+  ports: [ { name: http, port: 9200, targetPort: 8080 } ]
+
+# ---------- wave -1: секреты ----------
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: { name: clearml-keys, annotations: { argocd.argoproj.io/sync-wave: "-1" } }
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao }
+  target: { name: clearml-keys, creationPolicy: Owner }
+  data:
+    - { secretKey: apiserver_key,            remoteRef: { key: ml-platform/clearml, property: apiserver-key } }
+    - { secretKey: apiserver_secret,         remoteRef: { key: ml-platform/clearml, property: apiserver-secret } }
+    - { secretKey: fileserver_key,           remoteRef: { key: ml-platform/clearml, property: fileserver-key } }
+    - { secretKey: fileserver_secret,        remoteRef: { key: ml-platform/clearml, property: fileserver-secret } }
+    - { secretKey: secure_auth_token_secret, remoteRef: { key: ml-platform/clearml, property: secure-auth-token-secret } }
+    - { secretKey: test_user_key,            remoteRef: { key: ml-platform/clearml, property: test-user-key } }
+    - { secretKey: test_user_secret,         remoteRef: { key: ml-platform/clearml, property: test-user-secret } }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: { name: clearml-mongo-tls, annotations: { argocd.argoproj.io/sync-wave: "-1" } }
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao }
+  target: { name: clearml-mongo-tls, creationPolicy: Owner }
+  data:
+    - { secretKey: mongo-ca.pem,     remoteRef: { key: ml-platform/clearml/tls-mongo, property: mongo-ca.pem } }
+    - { secretKey: mongo-client.pem, remoteRef: { key: ml-platform/clearml/tls-mongo, property: mongo-client.pem } }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: { name: clearml-opensearch, annotations: { argocd.argoproj.io/sync-wave: "-1" } }
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao }
+  target: { name: clearml-opensearch, creationPolicy: Owner }
+  data:
+    - { secretKey: host,     remoteRef: { key: ml-platform/clearml/opensearch, property: host } }
+    - { secretKey: port,     remoteRef: { key: ml-platform/clearml/opensearch, property: port } }
+    - { secretKey: username, remoteRef: { key: ml-platform/clearml/opensearch, property: username } }
+    - { secretKey: password, remoteRef: { key: ml-platform/clearml/opensearch, property: password } }
+    - { secretKey: ca,       remoteRef: { key: ml-platform/clearml/opensearch, property: ca } }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: { name: clearml-s3, annotations: { argocd.argoproj.io/sync-wave: "-1" } }
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao }
+  target: { name: clearml-s3, creationPolicy: Owner }
+  data:
+    - { secretKey: endpoint,   remoteRef: { key: ml-platform/clearml/s3, property: endpoint } }
+    - { secretKey: bucket,     remoteRef: { key: ml-platform/clearml/s3, property: bucket } }
+    - { secretKey: region,     remoteRef: { key: ml-platform/clearml/s3, property: region } }
+    - { secretKey: access-key, remoteRef: { key: ml-platform/clearml/s3, property: access-key } }
+    - { secretKey: secret-key, remoteRef: { key: ml-platform/clearml/s3, property: secret-key } }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: { name: clearml-oauth2-proxy, annotations: { argocd.argoproj.io/sync-wave: "-1" } }
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao }
+  target: { name: clearml-oauth2-proxy, creationPolicy: Owner }
+  data:
+    - { secretKey: client-id,     remoteRef: { key: ml-platform/clearml/oauth2-proxy, property: client-id } }
+    - { secretKey: client-secret, remoteRef: { key: ml-platform/clearml/oauth2-proxy, property: client-secret } }
+    - { secretKey: cookie-secret, remoteRef: { key: ml-platform/clearml/oauth2-proxy, property: cookie-secret } }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: { name: clearml-lab-ca, annotations: { argocd.argoproj.io/sync-wave: "-1" } }
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao }
+  target: { name: clearml-lab-ca, creationPolicy: Owner }
+  data:
+    - { secretKey: ca.crt, remoteRef: { key: ml-platform/pki, property: root-ca } }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: { name: clearml-env, annotations: { argocd.argoproj.io/sync-wave: "-1" } }
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao }
+  target:
+    name: clearml-env
+    creationPolicy: Owner
+    template:
+      data:
+        MONGO_AUTH_URI: "mongodb://{{ .mg_user }}:{{ .mg_pass }}@{{ .mg_host }}:{{ .mg_port }}/auth?authSource=clearml&tls=true&tlsCAFile=/etc/clearml/mongo-tls/mongo-ca.pem&tlsCertificateKeyFile=/etc/clearml/mongo-tls/mongo-client.pem"
+        MONGO_BACKEND_URI: "mongodb://{{ .mg_user }}:{{ .mg_pass }}@{{ .mg_host }}:{{ .mg_port }}/backend?authSource=clearml&tls=true&tlsCAFile=/etc/clearml/mongo-tls/mongo-ca.pem&tlsCertificateKeyFile=/etc/clearml/mongo-tls/mongo-client.pem"
+        OS_USER: "{{ .os_user }}"
+        OS_PASS: "{{ .os_pass }}"
+  data:
+    - { secretKey: mg_user, remoteRef: { key: ml-platform/clearml/mongo, property: username } }
+    - { secretKey: mg_pass, remoteRef: { key: ml-platform/clearml/mongo, property: password } }
+    - { secretKey: mg_host, remoteRef: { key: ml-platform/clearml/mongo, property: host } }
+    - { secretKey: mg_port, remoteRef: { key: ml-platform/clearml/mongo, property: port } }
+    - { secretKey: os_user, remoteRef: { key: ml-platform/clearml/opensearch, property: username } }
+    - { secretKey: os_pass, remoteRef: { key: ml-platform/clearml/opensearch, property: password } }
+---
+# ---------- wave 1: oauth2-proxy + сертификаты ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: oauth2-proxy, annotations: { argocd.argoproj.io/sync-wave: "1" } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: oauth2-proxy } }
+  template:
+    metadata: { labels: { app: oauth2-proxy } }
+    spec:
+      hostAliases:
+        - { ip: "10.10.10.45", hostnames: ["keycloak.lab.local"] }
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.8.1
+          args:
+            - --provider=oidc
+            - --oidc-issuer-url=https://keycloak.lab.local/realms/master
+            - --redirect-url=https://app.clearml.lab.local/oauth2/callback
+            - --http-address=0.0.0.0:4180
+            - --upstream=http://clearml-webserver:8080
+            - --email-domain=*
+            - --cookie-domain=.clearml.lab.local
+            - --whitelist-domain=.clearml.lab.local
+            - --cookie-secure=true
+            - --skip-provider-button=true
+            - --provider-ca-file=/etc/ssl/lab/ca.crt
+          env:
+            - { name: OAUTH2_PROXY_CLIENT_ID,     valueFrom: { secretKeyRef: { name: clearml-oauth2-proxy, key: client-id } } }
+            - { name: OAUTH2_PROXY_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: clearml-oauth2-proxy, key: client-secret } } }
+            - { name: OAUTH2_PROXY_COOKIE_SECRET, valueFrom: { secretKeyRef: { name: clearml-oauth2-proxy, key: cookie-secret } } }
+          ports: [ { containerPort: 4180 } ]
+          volumeMounts:
+            - { name: lab-ca, mountPath: /etc/ssl/lab, readOnly: true }
+      volumes:
+        - { name: lab-ca, secret: { secretName: clearml-lab-ca } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: oauth2-proxy, annotations: { argocd.argoproj.io/sync-wave: "1" } }
+spec:
+  selector: { app: oauth2-proxy }
+  ports: [ { port: 4180, targetPort: 4180 } ]
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: clearml-app-tls, annotations: { argocd.argoproj.io/sync-wave: "1" } }
+spec:
+  secretName: clearml-app-tls
+  issuerRef: { name: openbao, kind: ClusterIssuer }
+  dnsNames: [ app.clearml.lab.local ]
+  duration: 168h
+  renewBefore: 48h
+  privateKey: { rotationPolicy: Always }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: clearml-api-tls, annotations: { argocd.argoproj.io/sync-wave: "1" } }
+spec:
+  secretName: clearml-api-tls
+  issuerRef: { name: openbao, kind: ClusterIssuer }
+  dnsNames: [ api.clearml.lab.local ]
+  duration: 168h
+  renewBefore: 48h
+  privateKey: { rotationPolicy: Always }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: clearml-files-tls, annotations: { argocd.argoproj.io/sync-wave: "1" } }
+spec:
+  secretName: clearml-files-tls
+  issuerRef: { name: openbao, kind: ClusterIssuer }
+  dnsNames: [ files.clearml.lab.local ]
+  duration: 168h
+  renewBefore: 48h
+  privateKey: { rotationPolicy: Always }
+---
+# ---------- wave 2: ingress ----------
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: clearml-oauth2, annotations: { argocd.argoproj.io/sync-wave: "2" } }
+spec:
+  ingressClassName: nginx
+  tls: [ { hosts: [ app.clearml.lab.local ], secretName: clearml-app-tls } ]
+  rules:
+    - host: app.clearml.lab.local
+      http:
+        paths:
+          - { path: /oauth2, pathType: Prefix, backend: { service: { name: oauth2-proxy, port: { number: 4180 } } } }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: clearml-app
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    nginx.ingress.kubernetes.io/auth-url: "https://$host/oauth2/auth"
+    nginx.ingress.kubernetes.io/auth-signin: "https://$host/oauth2/start?rd=$escaped_request_uri"
+spec:
+  ingressClassName: nginx
+  tls: [ { hosts: [ app.clearml.lab.local ], secretName: clearml-app-tls } ]
+  rules:
+    - host: app.clearml.lab.local
+      http:
+        paths:
+          - { path: /, pathType: Prefix, backend: { service: { name: clearml-webserver, port: { number: 8080 } } } }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: clearml-api, annotations: { argocd.argoproj.io/sync-wave: "2" } }
+spec:
+  ingressClassName: nginx
+  tls: [ { hosts: [ api.clearml.lab.local ], secretName: clearml-api-tls } ]
+  rules:
+    - host: api.clearml.lab.local
+      http:
+        paths: [ { path: /, pathType: Prefix, backend: { service: { name: clearml-apiserver, port: { number: 8008 } } } } ]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: clearml-files, annotations: { argocd.argoproj.io/sync-wave: "2" } }
+spec:
+  ingressClassName: nginx
+  tls: [ { hosts: [ files.clearml.lab.local ], secretName: clearml-files-tls } ]
+  rules:
+    - host: files.clearml.lab.local
+      http:
+        paths: [ { path: /, pathType: Prefix, backend: { service: { name: clearml-fileserver, port: { number: 8081 } } } } ]
