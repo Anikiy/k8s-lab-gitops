@@ -10,7 +10,7 @@ spec:
   sources:
     - repoURL: https://clearml.github.io/clearml-helm-charts
       chart: clearml
-      targetRevision: 7.0.15
+      targetRevision: 7.15.0
       helm:
         valueFiles:
           - $values/workloads/clearml/values.yaml
