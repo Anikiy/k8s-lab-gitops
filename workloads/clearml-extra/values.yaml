@@ -100,6 +100,8 @@ spec:
         key: ml-platform/clearml/mongo
         property: port
         
+---
+
 # ---------- wave -1: секреты ----------
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
