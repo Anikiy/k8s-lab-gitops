@@ -20,16 +20,6 @@ apiserver:
     - { name: mongo-tls, mountPath: /etc/clearml/mongo-tls, readOnly: true }
     - { name: os-certs,  mountPath: /etc/clearml/certs,   readOnly: true }
   extraEnvs:
-    - name: CLEARML_MONGODB_SERVICE_CONNECTION_STRING_AUTH
-      valueFrom:
-        secretKeyRef:
-          name: clearml-mongo-uris
-          key: MONGO_AUTH_URI
-    - name: CLEARML_MONGODB_SERVICE_CONNECTION_STRING_BACKEND
-      valueFrom:
-        secretKeyRef:
-          name: clearml-mongo-uris
-          key: MONGO_BACKEND_URI
     - name: CLEARML__HOSTS__MONGO__AUTH__HOST
       valueFrom:
         secretKeyRef:
