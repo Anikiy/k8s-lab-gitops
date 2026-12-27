@@ -64,7 +64,7 @@ webserver:
 externalServices:
   mongodbConnectionStringAuth: ""
   mongodbConnectionStringBackend: ""
-  elasticsearchConnectionString: '[{"host":"opensearch-spoof","port":9200}]'
+  elasticsearchConnectionString: '[{"host":"opensearch-spoof","port":9200,"scheme":"http"}]'
   redisHost: "clearml-dragonfly"
   redisPort: 6379
 mongodb: { enabled: false }
