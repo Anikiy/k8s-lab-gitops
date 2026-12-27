@@ -15,6 +15,16 @@ apiserver:
     - { name: mongo-tls, mountPath: /etc/clearml/mongo-tls, readOnly: true }
     - { name: os-certs,  mountPath: /etc/clearml/certs,   readOnly: true }
   extraEnvs:
+    - name: CLEARML_MONGODB_SERVICE_CONNECTION_STRING_AUTH
+      valueFrom:
+        secretKeyRef:
+          name: clearml-mongo-uris
+          key: MONGO_AUTH_URI
+    - name: CLEARML_MONGODB_SERVICE_CONNECTION_STRING_BACKEND
+      valueFrom:
+        secretKeyRef:
+          name: clearml-mongo-uris
+          key: MONGO_BACKEND_URI
     # Mongo: полный URI (креды+TLS) из секрета, переопределяет конфиг чарта
     - { name: CLEARML__SERVICES__MONGODB__AUTH,    valueFrom: { secretKeyRef: { name: clearml-env, key: MONGO_AUTH_URI } } }
     - { name: CLEARML__SERVICES__MONGODB__BACKEND, valueFrom: { secretKeyRef: { name: clearml-env, key: MONGO_BACKEND_URI } } }
@@ -37,6 +47,8 @@ webserver:
     - { name: WEBSERVER__useFilesProxy, value: "true" }
 
 externalServices:
+  mongodbConnectionStringAuth: ""
+  mongodbConnectionStringBackend: ""
   elasticsearchConnectionString: '[{"host":"opensearch-spoof","port":9200}]'
   redisHost: "clearml-dragonfly"
   redisPort: 6379

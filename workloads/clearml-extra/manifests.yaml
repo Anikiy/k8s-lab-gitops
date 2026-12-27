@@ -61,6 +61,45 @@ spec:
   selector: { app: opensearch-spoof }
   ports: [ { name: http, port: 9200, targetPort: 8080 } ]
 
+
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: clearml-mongo-uris
+  namespace: clearml
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao
+  target:
+    name: clearml-mongo-uris
+    creationPolicy: Owner
+    template:
+      data:
+        MONGO_AUTH_URI: "mongodb://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}/auth?authSource=clearml&tls=true&tlsCAFile=/etc/clearml/mongo-tls/mongo-ca.pem&tlsCertificateKeyFile=/etc/clearml/mongo-tls/mongo-client.pem"
+        MONGO_BACKEND_URI: "mongodb://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}/backend?authSource=clearml&tls=true&tlsCAFile=/etc/clearml/mongo-tls/mongo-ca.pem&tlsCertificateKeyFile=/etc/clearml/mongo-tls/mongo-client.pem"
+  data:
+    - secretKey: username
+      remoteRef:
+        key: ml-platform/clearml/mongo
+        property: username
+    - secretKey: password
+      remoteRef:
+        key: ml-platform/clearml/mongo
+        property: password
+    - secretKey: host
+      remoteRef:
+        key: ml-platform/clearml/mongo
+        property: host
+    - secretKey: port
+      remoteRef:
+        key: ml-platform/clearml/mongo
+        property: port
+        
 # ---------- wave -1: секреты ----------
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
