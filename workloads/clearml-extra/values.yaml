@@ -60,32 +60,6 @@ metadata: { name: opensearch-spoof, annotations: { argocd.argoproj.io/sync-wave:
 spec:
   selector: { app: opensearch-spoof }
   ports: [ { name: http, port: 9200, targetPort: 8080 } ]
----
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: clearml-config
-  namespace: clearml
-  annotations:
-    argocd.argoproj.io/sync-wave: "-1"
-spec:
-  refreshInterval: 1h
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: openbao
-  target:
-    name: clearml-config
-    creationPolicy: Owner
-    template:
-      data:
-        services.conf: |
-          services {
-            elastic {
-              hosts = [{"host":"opensearch-spoof","port":9200,"scheme":"http"}]
-              use_ssl = false
-              verify_certs = false
-            }
-          }
 
 ---
 apiVersion: external-secrets.io/v1
