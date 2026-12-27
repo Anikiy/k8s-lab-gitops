@@ -7,7 +7,7 @@ metadata:
 spec:
   project: default
   sources:
-    - repoURL: https://allegroai.github.io/clearml-helm-charts/
+    - repoURL: https://clearml.github.io/clearml-helm-charts
       chart: clearml
       targetRevision: 7.0.15
       helm:
