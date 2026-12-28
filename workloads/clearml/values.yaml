@@ -8,7 +8,7 @@ apiserver:
   image:
     registry: docker.io
     repository: clearml/server
-    tag: latest
+    tag: 2.6.0-766            # пин вместо latest
     pullPolicy: IfNotPresent
   prepopulateEnabled: false
   service: { type: ClusterIP }
@@ -20,38 +20,21 @@ apiserver:
     - { name: mongo-tls, mountPath: /etc/clearml/mongo-tls, readOnly: true }
     - { name: os-certs,  mountPath: /etc/clearml/certs,   readOnly: true }
   extraEnvs:
-    - name: CLEARML__HOSTS__MONGO__AUTH__HOST
-      valueFrom:
-        secretKeyRef:
-          name: clearml-mongo-uris
-          key: MONGO_AUTH_URI
-    - name: CLEARML__HOSTS__MONGO__BACKEND__HOST
-      valueFrom:
-        secretKeyRef:
-          name: clearml-mongo-uris
-          key: MONGO_BACKEND_URI
-    # OpenSearch: host/port из externalServices ниже; auth+TLS здесь
+    # ВАЖНО: имена CLEARML__HOSTS__MONGO__* сюда больше не добавлять —
+    # mongo подключается через секрет чарта (см. mckMongodb ниже)
     - { name: CLEARML__SERVICES___ELASTIC__USE_SSL,      value: "false" }
     - { name: CLEARML__SERVICES___ELASTIC__VERIFY_CERTS, value: "false" }
     - { name: CLEARML__SERVICES___ELASTIC__HTTP_AUTH__USERNAME, valueFrom: { secretKeyRef: { name: clearml-env, key: OS_USER } } }
     - { name: CLEARML__SERVICES___ELASTIC__HTTP_AUTH__PASSWORD, valueFrom: { secretKeyRef: { name: clearml-env, key: OS_PASS } } }
 
 fileserver:
-  image:
-    registry: docker.io
-    repository: clearml/server
-    tag: latest
-    pullPolicy: IfNotPresent
+  image: { registry: docker.io, repository: clearml/server, tag: 2.6.0-766, pullPolicy: IfNotPresent }
   service: { type: ClusterIP }
   ingress: { enabled: false }
-  storage: { enabled: true, data: { size: 20Gi } }   # S3 подключим после старта сервера
+  storage: { enabled: true, data: { size: 20Gi } }
 
 webserver:
-  image:
-    registry: docker.io
-    repository: clearml/server
-    tag: latest
-    pullPolicy: IfNotPresent
+  image: { registry: docker.io, repository: clearml/server, tag: 2.6.0-766, pullPolicy: IfNotPresent }
   service: { type: ClusterIP }
   ingress: { enabled: false }
   extraEnvs:
@@ -59,11 +42,26 @@ webserver:
     - { name: WEBSERVER__useFilesProxy, value: "true" }
 
 externalServices:
-  mongodbConnectionStringAuth: ""
-  mongodbConnectionStringBackend: ""
+  # mongodbConnectionString* больше НЕ нужны — удалены, иначе рендерятся пустые env
   elasticsearchConnectionString: '[{"host":"opensearch-spoof","port":9200,"scheme":"http"}]'
   redisHost: "clearml-dragonfly"
   redisPort: 6379
+
+# Внешний MongoDB: строка подключения берётся из секрета clearml-mongo-uris
+# (штатный режим чарта; оператор при этом НЕ разворачивается)
+mckMongodb:
+  enabled: false
+  migrated: true
+  community:
+    createResource: false
+    resource:
+      name: mongodb-replica-set
+      users:
+        - name: clearml
+          db: clearml
+          passwordSecretRef:
+            name: clearml-mongo-uris   # ← имя секрета; ключ внутри ОБЯЗАН быть "connectionString"
+
 mongodb: { enabled: false }
 elasticsearch: { enabled: false }
 dragonfly: { enabled: true }

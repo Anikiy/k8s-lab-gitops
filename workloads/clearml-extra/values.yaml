@@ -79,26 +79,24 @@ spec:
     creationPolicy: Owner
     template:
       data:
-        MONGO_AUTH_URI: "mongodb://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}/auth?authSource=clearml&tls=true&tlsCAFile=/etc/clearml/mongo-tls/mongo-ca.pem&tlsCertificateKeyFile=/etc/clearml/mongo-tls/mongo-client.pem"
-        MONGO_BACKEND_URI: "mongodb://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}/backend?authSource=clearml&tls=true&tlsCAFile=/etc/clearml/mongo-tls/mongo-ca.pem&tlsCertificateKeyFile=/etc/clearml/mongo-tls/mongo-client.pem"
+        connectionString: "mongodb://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}?authSource=clearml&tls=true&tlsCAFile=/etc/clearml/mongo-tls/mongo-ca.pem&tlsCertificateKeyFile=/etc/clearml/mongo-tls/mongo-client.pem"
   data:
-    - secretKey: username
-      remoteRef:
-        key: ml-platform/clearml/mongo
-        property: username
-    - secretKey: password
-      remoteRef:
-        key: ml-platform/clearml/mongo
-        property: password
-    - secretKey: host
-      remoteRef:
-        key: ml-platform/clearml/mongo
-        property: host
-    - secretKey: port
-      remoteRef:
-        key: ml-platform/clearml/mongo
-        property: port
-        
+    - { secretKey: username, remoteRef: { key: ml-platform/clearml/mongo, property: username } }
+    - { secretKey: password, remoteRef: { key: ml-platform/clearml/mongo, property: password } }
+    - { secretKey: host,     remoteRef: { key: ml-platform/clearml/mongo, property: host } }
+    - { secretKey: port,     remoteRef: { key: ml-platform/clearml/mongo, property: port } }
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-replica-set-svc
+  annotations: { argocd.argoproj.io/sync-wave: "0" }
+spec:
+  type: ExternalName
+  externalName: mongo-1.lab.local
+  ports: [ { name: mongo, port: 27017 } ]   
+
 ---
 
 # ---------- wave -1: секреты ----------
