@@ -1,6 +1,13 @@
+# ============================================================
+# workloads/clearml/values.yaml — values чарта clearml 7.15.0
+# ============================================================
 clearml:
+  # секрет обязан содержать ключи: apiserver_key, apiserver_secret, fileserver_key,
+  # fileserver_secret, secure_auth_token_secret, test_user_key, test_user_secret
   existingSecret: clearml-keys
-  cookieDomain: ".clearml.lab.local"
+  # ВАЖНО: без ведущей точки — чарт сам добавляет её при рендере env
+  # (шаблон: value: ".{{ .Values.clearml.cookieDomain }}")
+  cookieDomain: "clearml.lab.local"
   clientConfigurationApiUrl: "https://api.clearml.lab.local"
   clientConfigurationFilesUrl: "https://files.clearml.lab.local"
 
@@ -8,7 +15,7 @@ apiserver:
   image:
     registry: docker.io
     repository: clearml/server
-    tag: 2.6.0-766            # пин вместо latest
+    tag: 2.6.0-766
     pullPolicy: IfNotPresent
   prepopulateEnabled: false
   service: { type: ClusterIP }
@@ -18,14 +25,14 @@ apiserver:
     - { name: os-certs,  secret: { secretName: clearml-opensearch } }
   additionalVolumeMounts:
     - { name: mongo-tls, mountPath: /etc/clearml/mongo-tls, readOnly: true }
-    - { name: os-certs,  mountPath: /etc/clearml/certs,   readOnly: true }
+    - { name: os-certs,  mountPath: /etc/clearml/certs,     readOnly: true }
   extraEnvs:
-    # ВАЖНО: имена CLEARML__HOSTS__MONGO__* сюда больше не добавлять —
-    # mongo подключается через секрет чарта (см. mckMongodb ниже)
-    - { name: CLEARML__SERVICES___ELASTIC__USE_SSL,      value: "false" }
-    - { name: CLEARML__SERVICES___ELASTIC__VERIFY_CERTS, value: "false" }
-    - { name: CLEARML__SERVICES___ELASTIC__HTTP_AUTH__USERNAME, valueFrom: { secretKeyRef: { name: clearml-env, key: OS_USER } } }
-    - { name: CLEARML__SERVICES___ELASTIC__HTTP_AUTH__PASSWORD, valueFrom: { secretKeyRef: { name: clearml-env, key: OS_PASS } } }
+    # Авторизация в OpenSearch — штатные override-переменные clearml-server
+    # (es_factory.py: OVERRIDE_USERNAME_ENV_KEY / OVERRIDE_PASSWORD_ENV_KEY).
+    # Схема http уже задана в elasticsearchConnectionString (opensearch-spoof),
+    # поэтому USE_SSL/VERIFY_CERTS не нужны.
+    - { name: CLEARML_ELASTIC_SERVICE_USERNAME, valueFrom: { secretKeyRef: { name: clearml-env, key: OS_USER } } }
+    - { name: CLEARML_ELASTIC_SERVICE_PASSWORD, valueFrom: { secretKeyRef: { name: clearml-env, key: OS_PASS } } }
 
 fileserver:
   image: { registry: docker.io, repository: clearml/server, tag: 2.6.0-766, pullPolicy: IfNotPresent }
@@ -42,13 +49,18 @@ webserver:
     - { name: WEBSERVER__useFilesProxy, value: "true" }
 
 externalServices:
-  # mongodbConnectionString* больше НЕ нужны — удалены, иначе рендерятся пустые env
+  # mongodbConnectionString* сознательно удалены: при mckMongodb.migrated=true
+  # чарт рендерит CLEARML_MONGODB_SERVICE_CONNECTION_STRING из секрета
+  # clearml-mongo-uris (ключ connectionString), иначе рендерятся пустые env-дубли
   elasticsearchConnectionString: '[{"host":"opensearch-spoof","port":9200,"scheme":"http"}]'
+  # используется только если dragonfly.enabled=false (подграф сам даст имя сервиса)
   redisHost: "clearml-dragonfly"
   redisPort: 6379
 
-# Внешний MongoDB: строка подключения берётся из секрета clearml-mongo-uris
-# (штатный режим чарта; оператор при этом НЕ разворачивается)
+# Внешний MongoDB на отдельной ВМ: оператор НЕ разворачивается,
+# строка подключения берётся из секрета clearml-mongo-uris.
+# init-контейнер apiserver'а ждёт tcp mongodb-replica-set-svc:27017
+# (см. Service + Endpoints в workloads/clearml-extra).
 mckMongodb:
   enabled: false
   migrated: true
@@ -60,7 +72,7 @@ mckMongodb:
         - name: clearml
           db: clearml
           passwordSecretRef:
-            name: clearml-mongo-uris   # ← имя секрета; ключ внутри ОБЯЗАН быть "connectionString"
+            name: clearml-mongo-uris   # ключ внутри обязан называться "connectionString"
 
 mongodb: { enabled: false }
 elasticsearch: { enabled: false }

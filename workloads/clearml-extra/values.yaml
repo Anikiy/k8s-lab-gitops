@@ -1,3 +1,7 @@
+# ============================================================
+# workloads/clearml-extra/values.yaml — сырье манифесты (ArgoCD directory mode)
+# волны: -1 секреты, 0 пререквизиты, 1 oauth2-proxy/сертификаты, 2 ingress
+# ============================================================
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -62,6 +66,7 @@ spec:
   ports: [ { name: http, port: 9200, targetPort: 8080 } ]
 
 ---
+# ---------- wave -1: секреты ----------
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -69,6 +74,7 @@ metadata:
   namespace: clearml
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
+    force-sync: "1"   # увеличьте значение, чтобы ESO перечитал данные из OpenBao
 spec:
   refreshInterval: 1h
   secretStoreRef:
@@ -79,6 +85,7 @@ spec:
     creationPolicy: Owner
     template:
       data:
+        # путь /auth и /backend НЕ указывать — сервер clearml дописывает сам
         connectionString: "mongodb://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}?authSource=clearml&tls=true&tlsCAFile=/etc/clearml/mongo-tls/mongo-ca.pem&tlsCertificateKeyFile=/etc/clearml/mongo-tls/mongo-client.pem"
   data:
     - { secretKey: username, remoteRef: { key: ml-platform/clearml/mongo, property: username } }
@@ -87,19 +94,33 @@ spec:
     - { secretKey: port,     remoteRef: { key: ml-platform/clearml/mongo, property: port } }
 
 ---
+# TCP-доступ к Mongo на отдельной ВМ без зависимости от DNS lab.local:
+# init-контейнер apiserver'а проверяет telnet mongodb-replica-set-svc:27017 (exit 49)
 apiVersion: v1
 kind: Service
 metadata:
   name: mongodb-replica-set-svc
   annotations: { argocd.argoproj.io/sync-wave: "0" }
 spec:
-  type: ExternalName
-  externalName: mongo-1.lab.local
-  ports: [ { name: mongo, port: 27017 } ]   
+  type: ClusterIP
+  ports:
+    - name: mongo
+      port: 27017
+      targetPort: 27017
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: mongodb-replica-set-svc
+  annotations: { argocd.argoproj.io/sync-wave: "0" }
+subsets:
+  - addresses:
+      - ip: 10.10.10.71
+    ports:
+      - name: mongo
+        port: 27017
 
 ---
-
-# ---------- wave -1: секреты ----------
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata: { name: clearml-keys, annotations: { argocd.argoproj.io/sync-wave: "-1" } }
@@ -177,6 +198,9 @@ spec:
   data:
     - { secretKey: ca.crt, remoteRef: { key: ml-platform/pki, property: root-ca } }
 ---
+# только OS_USER/OS_PASS: mongo-URI'и больше не нужны — строка подключения
+# рендерится в clearml-mongo-uris, у clearml-env единственный потребитель —
+# CLEARML_ELASTIC_SERVICE_USERNAME/PASSWORD
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata: { name: clearml-env, annotations: { argocd.argoproj.io/sync-wave: "-1" } }
@@ -188,15 +212,9 @@ spec:
     creationPolicy: Owner
     template:
       data:
-        MONGO_AUTH_URI: "mongodb://{{ .mg_user }}:{{ .mg_pass }}@{{ .mg_host }}:{{ .mg_port }}/auth?authSource=clearml&tls=true&tlsCAFile=/etc/clearml/mongo-tls/mongo-ca.pem&tlsCertificateKeyFile=/etc/clearml/mongo-tls/mongo-client.pem"
-        MONGO_BACKEND_URI: "mongodb://{{ .mg_user }}:{{ .mg_pass }}@{{ .mg_host }}:{{ .mg_port }}/backend?authSource=clearml&tls=true&tlsCAFile=/etc/clearml/mongo-tls/mongo-ca.pem&tlsCertificateKeyFile=/etc/clearml/mongo-tls/mongo-client.pem"
         OS_USER: "{{ .os_user }}"
         OS_PASS: "{{ .os_pass }}"
   data:
-    - { secretKey: mg_user, remoteRef: { key: ml-platform/clearml/mongo, property: username } }
-    - { secretKey: mg_pass, remoteRef: { key: ml-platform/clearml/mongo, property: password } }
-    - { secretKey: mg_host, remoteRef: { key: ml-platform/clearml/mongo, property: host } }
-    - { secretKey: mg_port, remoteRef: { key: ml-platform/clearml/mongo, property: port } }
     - { secretKey: os_user, remoteRef: { key: ml-platform/clearml/opensearch, property: username } }
     - { secretKey: os_pass, remoteRef: { key: ml-platform/clearml/opensearch, property: password } }
 ---
@@ -217,7 +235,7 @@ spec:
           image: quay.io/oauth2-proxy/oauth2-proxy:v7.8.1
           args:
             - --provider=oidc
-            - --oidc-issuer-url=https://keycloak.lab.local/realms/master
+            - --oidc-issuer-url=https://keycloak.lab.local/realms/ml-platform
             - --redirect-url=https://app.clearml.lab.local/oauth2/callback
             - --http-address=0.0.0.0:4180
             - --upstream=http://clearml-webserver:8080
@@ -327,4 +345,4 @@ spec:
   rules:
     - host: files.clearml.lab.local
       http:
-        paths: [ { path: /, pathType: Prefix, backend: { service: { name: clearml-fileserver, port: { number: 8081 } } } } ]
+        paths: [ { path: /, pathType: Prefix, backend: { service: { name: clearml-fileserver, port: { number: 8081 } } } } ] 
