@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-realm
+  labels: { app: keycloak }
+  annotations: { argocd.argoproj.io/sync-wave: "-1" }   # раньше Deployment
+data:
+  ml-platform.json: |
+    {
+      "realm": "ml-platform",
+      "enabled": true,
+      "displayName": "ML Platform",
+      "sslRequired": "external",
+      "clients": [
+        {
+          "clientId": "${OAUTH2_CLIENT_ID}",
+          "enabled": true,
+          "protocol": "openid-connect",
+          "publicClient": false,
+          "secret": "${OAUTH2_CLIENT_SECRET}",
+          "standardFlowEnabled": true,
+          "directAccessGrantsEnabled": false,
+          "serviceAccountsEnabled": false,
+          "redirectUris": [
+            "https://app.clearml.lab.local/oauth2/callback"
+          ],
+          "webOrigins": [
+            "https://app.clearml.lab.local"
+          ],
+          "attributes": {
+            "post.logout.redirect.uris": "https://app.clearml.lab.local/*"
+          }
+        }
+      ]
+    }

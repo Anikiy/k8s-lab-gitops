@@ -2,6 +2,11 @@
 openbao:
   storeName: openbao
   keycloakPath: ml-platform/keycloak
+  # путь с кредами OIDC-клиента (client-id / client-secret) для realm-импорта;
+  # oauth2-proxy в clearml читает тот же путь (ExternalSecret clearml-oauth2-proxy)
+  oauth2Path: ml-platform/clearml/oauth2-proxy
+  oauth2ClientIdProperty: client-id
+  oauth2ClientSecretProperty: client-secret
   pgPath: postgres/pg-lab
   dbProperty: kc_password        # имя поля пароля в вашем секрете PG
 
