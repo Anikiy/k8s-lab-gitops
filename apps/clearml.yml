@@ -8,9 +8,12 @@ metadata:
 spec:
   project: default
   sources:
-    - repoURL: https://clearml.github.io/clearml-helm-charts
-      chart: clearml
-      targetRevision: 7.15.0
+    # Вендоризованный чарт 7.15.0 (последняя версия upstream) с локальным
+    # патчем: asyncdelete поддерживает additionalVolumes/additionalVolumeMounts.
+    # Бонус: деплой не зависит от внешнего chart-репозитория.
+    - repoURL: https://github.com/Anikiy/k8s-lab-gitops
+      targetRevision: main
+      path: workloads/clearml/chart
       helm:
         valueFiles:
           - $values/workloads/clearml/values.yaml

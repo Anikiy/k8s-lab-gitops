@@ -33,6 +33,22 @@ apiserver:
     # поэтому USE_SSL/VERIFY_CERTS не нужны.
     - { name: CLEARML_ELASTIC_SERVICE_USERNAME, valueFrom: { secretKeyRef: { name: clearml-env, key: OS_USER } } }
     - { name: CLEARML_ELASTIC_SERVICE_PASSWORD, valueFrom: { secretKeyRef: { name: clearml-env, key: OS_PASS } } }
+  asyncdelete:
+    # Чарт 7.15.0 не протягивает в asyncdelete ни additionalVolumes, ни
+    # креды OpenSearch (исправлено локальным патчем вендоризованного чарта,
+    # workloads/clearml/chart). Поэтому:
+    # 1) монтируем mTLS-секрет MongoDB — pymongo при парсинге строки
+    #    подключения валидирует tlsCAFile/tlsCertificateKeyFile и падает
+    #    FileNotFoundError, если файлов нет;
+    # 2) передаём креды OpenSearch — иначе es_factory возьмёт дефолты
+    #    elastic/clearml от штатного subchart и получит 401.
+    additionalVolumes:
+      - { name: mongo-tls, secret: { secretName: clearml-mongo-tls } }
+    additionalVolumeMounts:
+      - { name: mongo-tls, mountPath: /etc/clearml/mongo-tls, readOnly: true }
+    extraEnvs:
+      - { name: CLEARML_ELASTIC_SERVICE_USERNAME, valueFrom: { secretKeyRef: { name: clearml-env, key: OS_USER } } }
+      - { name: CLEARML_ELASTIC_SERVICE_PASSWORD, valueFrom: { secretKeyRef: { name: clearml-env, key: OS_PASS } } }
 
 fileserver:
   image: { registry: docker.io, repository: clearml/server, tag: 2.6.0-766, pullPolicy: IfNotPresent }
