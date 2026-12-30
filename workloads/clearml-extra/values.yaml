@@ -11,6 +11,18 @@ data:
     events {}
     http {
       client_max_body_size 0;
+      # elasticsearch-py 8.x шлёт Content-Type/Accept с compatible-with=8.
+      # OpenSearch принимает только compatible-with=7 (режим совместимости ES7).
+      # Понижаем параметр до 7, иначе OpenSearch отвечает 406.
+      # x-ndjson нужен для _bulk/_msearch, json — для всех остальных вызовов.
+      map $http_content_type $ct_fixed {
+        default $http_content_type;
+        "~*(application/vnd\.elasticsearch\+(?:json|x-ndjson));\s*compatible-with=\d+" "$1; compatible-with=7";
+      }
+      map $http_accept $accept_fixed {
+        default $http_accept;
+        "~*(application/vnd\.elasticsearch\+\w+);\s*compatible-with=\d+" "$1; compatible-with=7";
+      }
       server {
         listen 8080;
         # ES7 product-check: поддельный корневой ответ
@@ -27,6 +39,8 @@ data:
           proxy_ssl_server_name on;
           proxy_set_header Authorization $http_authorization;
           proxy_set_header Host $host;
+          proxy_set_header Content-Type $ct_fixed;
+          proxy_set_header Accept $accept_fixed;
           proxy_hide_header X-Elastic-Product;
           add_header X-Elastic-Product Elasticsearch always;
           proxy_read_timeout 300s;
