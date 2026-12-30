@@ -252,39 +252,41 @@ spec:
     spec:
       hostAliases:
         - { ip: "10.10.10.45", hostnames: ["keycloak.lab.local"] }
+      initContainers:
+        - name: wait-for-keycloak
+          image: curlimages/curl:8.11.1
+          command: [ sh, -c ]
+          args:
+            - |
+              echo "oauth2-proxy: waiting for Keycloak OIDC discovery endpoint..."
+              until curl -sf -m 10 --cacert /etc/ssl/lab/ca.crt \
+                'https://keycloak.lab.local/realms/ml-platform/.well-known/openid-configuration' >/dev/null; do
+                echo "keycloak not ready, retry in 5s"
+                sleep 5
+              done
+              echo "keycloak is up, starting oauth2-proxy"
+          volumeMounts:
+            - { name: lab-ca, mountPath: /etc/ssl/lab, readOnly: true }
       containers:
         - name: oauth2-proxy
           image: quay.io/oauth2-proxy/oauth2-proxy:v7.8.1
-          command:
-          - /bin/sh
-          - -c
-          - |
-            echo "oauth2-proxy: waiting for Keycloak OIDC discovery endpoint..."
-            until wget -q --no-check-certificate -T 5 -O /dev/null \
-              'https://keycloak.lab.local/realms/ml-platform/.well-known/openid-configuration'; do
-              echo "keycloak not ready, retry in 5s"
-              sleep 5
-            done
-            echo "keycloak is up, starting oauth2-proxy"
-            exec /bin/oauth2-proxy \
-              --provider=oidc \
-              --oidc-issuer-url=https://keycloak.lab.local/realms/ml-platform \
-              --redirect-url=https://app.clearml.lab.local/oauth2/callback \
-              --http-address=0.0.0.0:4180 \
-              --upstream=http://clearml-webserver:8080 \
-              --email-domain='*' \
-              --cookie-domain=.clearml.lab.local \
-              --whitelist-domain=.clearml.lab.local \
-              --cookie-secure=true \
-              --skip-provider-button=true \
-              --code-challenge-method=S256 \
-              --provider-ca-file=/etc/ssl/lab/ca.crt
+          command: [ /bin/oauth2-proxy ]
+          args:
+            - --provider=oidc
+            - --oidc-issuer-url=https://keycloak.lab.local/realms/ml-platform
+            - --redirect-url=https://app.clearml.lab.local/oauth2/callback
+            - --http-address=0.0.0.0:4180
+            - --upstream=http://clearml-webserver:8080
+            - --email-domain=*
+            - --cookie-domain=.clearml.lab.local
+            - --whitelist-domain=.clearml.lab.local
+            - --cookie-secure=true
+            - --skip-provider-button=true
+            - --code-challenge-method=S256
+            - --provider-ca-file=/etc/ssl/lab/ca.crt
           resources:
-            requests:
-              cpu: 50m
-              memory: 64Mi
-            limits:
-              memory: 256Mi
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
           env:
             - { name: OAUTH2_PROXY_CLIENT_ID,     valueFrom: { secretKeyRef: { name: clearml-oauth2-proxy, key: client-id } } }
             - { name: OAUTH2_PROXY_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: clearml-oauth2-proxy, key: client-secret } } }
@@ -293,7 +295,7 @@ spec:
           volumeMounts:
             - { name: lab-ca, mountPath: /etc/ssl/lab, readOnly: true }
       volumes:
-        - { name: lab-ca, secret: { secretName: clearml-lab-ca } }
+        - { name: lab-ca, secret: { secretName: clearml-lab-ca } } 
 ---
 apiVersion: v1
 kind: Service
