@@ -1,0 +1,120 @@
+diff --git a/workloads/keycloak/templates/deployment.yaml b/workloads/keycloak/templates/deployment.yaml
+index fe4d023..c093207 100644
+--- a/workloads/keycloak/templates/deployment.yaml
++++ b/workloads/keycloak/templates/deployment.yaml
+@@ -14,7 +14,10 @@ spec:
+       containers:
+         - name: keycloak
+           image: {{ .Values.keycloak.image }}
+-          args: ["start"]
++          # --import-realm: при старте импортирует все .json из
++          # /opt/keycloak/data/import; если realm уже существует — импорт
++          # пропускается (идемпотентно, безопасно на каждом рестарте).
++          args: ["start", "--import-realm"]
+           env:
+             - { name: KC_DB, value: postgres }
+             - { name: KC_DB_URL, value: "jdbc:postgresql://{{ .Values.db.host }}:{{ .Values.db.port }}/{{ .Values.db.name }}" }
+@@ -30,6 +33,14 @@ spec:
+             - { name: KC_HEALTH_ENABLED, value: "true" }
+             - { name: KC_METRICS_ENABLED, value: "true" }
+             - { name: KC_CACHE, value: local }   # 1 реплика, без кластеризации
++            # Подстановки ${OAUTH2_CLIENT_*} в realm-JSON (workloads/keycloak/
++            # templates/realm-configmap.yaml). Источник — тот же секрет OpenBao,
++            # из которого oauth2-proxy берёт креды клиента, поэтому значения
++            # гарантированно совпадают.
++            - { name: OAUTH2_CLIENT_ID,     valueFrom: { secretKeyRef: { name: keycloak-credentials, key: oauth2-client-id } } }
++            - { name: OAUTH2_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: keycloak-credentials, key: oauth2-client-secret } } }
++          volumeMounts:
++            - { name: realm-import, mountPath: /opt/keycloak/data/import, readOnly: true }
+           ports:
+             - { name: http, containerPort: 8080 }
+             - { name: management, containerPort: 9000 }
+@@ -46,4 +57,6 @@ spec:
+             failureThreshold: 5
+           resources:
+             requests: { cpu: 500m, memory: 1Gi }
+-            limits: { memory: 2Gi }
+\ No newline at end of file
++            limits: { memory: 2Gi }
++      volumes:
++        - { name: realm-import, configMap: { name: keycloak-realm } }
+\ No newline at end of file
+diff --git a/workloads/keycloak/templates/externalsecret.yaml b/workloads/keycloak/templates/externalsecret.yaml
+index c24819e..ff6c434 100644
+--- a/workloads/keycloak/templates/externalsecret.yaml
++++ b/workloads/keycloak/templates/externalsecret.yaml
+@@ -21,6 +21,17 @@ spec:
+       remoteRef:
+         key: {{ .Values.openbao.keycloakPath }}
+         property: client-secret
++    # Креды OIDC-клиента ровно из того же пути OpenBao, откуда их берёт
++    # oauth2-proxy (ExternalSecret clearml-oauth2-proxy) — realm-импорт
++    # получит их через env OAUTH2_CLIENT_ID / OAUTH2_CLIENT_SECRET.
++    - secretKey: oauth2-client-id
++      remoteRef:
++        key: {{ .Values.openbao.oauth2Path }}
++        property: {{ .Values.openbao.oauth2ClientIdProperty }}
++    - secretKey: oauth2-client-secret
++      remoteRef:
++        key: {{ .Values.openbao.oauth2Path }}
++        property: {{ .Values.openbao.oauth2ClientSecretProperty }}
+     - secretKey: db-password
+       remoteRef:
+         key: {{ .Values.openbao.pgPath }}
+diff --git a/workloads/keycloak/templates/realm-configmap.yaml b/workloads/keycloak/templates/realm-configmap.yaml
+new file mode 100644
+index 0000000..336f670
+--- /dev/null
++++ b/workloads/keycloak/templates/realm-configmap.yaml
+@@ -0,0 +1,35 @@
++apiVersion: v1
++kind: ConfigMap
++metadata:
++  name: keycloak-realm
++  labels: { app: keycloak }
++  annotations: { argocd.argoproj.io/sync-wave: "-1" }   # раньше Deployment
++data:
++  ml-platform.json: |
++    {
++      "realm": "ml-platform",
++      "enabled": true,
++      "displayName": "ML Platform",
++      "sslRequired": "external",
++      "clients": [
++        {
++          "clientId": "${OAUTH2_CLIENT_ID}",
++          "enabled": true,
++          "protocol": "openid-connect",
++          "publicClient": false,
++          "secret": "${OAUTH2_CLIENT_SECRET}",
++          "standardFlowEnabled": true,
++          "directAccessGrantsEnabled": false,
++          "serviceAccountsEnabled": false,
++          "redirectUris": [
++            "https://app.clearml.lab.local/oauth2/callback"
++          ],
++          "webOrigins": [
++            "https://app.clearml.lab.local"
++          ],
++          "attributes": {
++            "post.logout.redirect.uris": "https://app.clearml.lab.local/*"
++          }
++        }
++      ]
++    }
+diff --git a/workloads/keycloak/values.yaml b/workloads/keycloak/values.yaml
+index ba7fff5..951789a 100644
+--- a/workloads/keycloak/values.yaml
++++ b/workloads/keycloak/values.yaml
+@@ -2,6 +2,11 @@
+ openbao:
+   storeName: openbao
+   keycloakPath: ml-platform/keycloak
++  # путь с кредами OIDC-клиента (client-id / client-secret) для realm-импорта;
++  # oauth2-proxy в clearml читает тот же путь (ExternalSecret clearml-oauth2-proxy)
++  oauth2Path: ml-platform/clearml/oauth2-proxy
++  oauth2ClientIdProperty: client-id
++  oauth2ClientSecretProperty: client-secret
+   pgPath: postgres/pg-lab
+   dbProperty: kc_password        # имя поля пароля в вашем секрете PG
+ 
