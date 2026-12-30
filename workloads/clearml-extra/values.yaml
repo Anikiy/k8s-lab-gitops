@@ -11,17 +11,20 @@ data:
     events {}
     http {
       client_max_body_size 0;
-      # elasticsearch-py 8.x шлёт Content-Type/Accept с compatible-with=8.
-      # OpenSearch принимает только compatible-with=7 (режим совместимости ES7).
-      # Понижаем параметр до 7, иначе OpenSearch отвечает 406.
+      # elasticsearch-py 8.x шлёт Content-Type/Accept с vnd-типами
+      # (application/vnd.elasticsearch+json / +x-ndjson; compatible-with=N).
+      # OpenSearch на этой VM (ES 7.10-эпоха) не знает vnd-типов вовсе:
+      # 406 на любое тело запроса, даже с compatible-with=7.
+      # Переписываем в обычные типы, которые принимает любая версия.
       # x-ndjson нужен для _bulk/_msearch, json — для всех остальных вызовов.
       map $http_content_type $ct_fixed {
         default $http_content_type;
-        "~*(application/vnd\.elasticsearch\+(?:json|x-ndjson));\s*compatible-with=\d+" "$1; compatible-with=7";
+        "~*^application/vnd\.elasticsearch\+x-ndjson"  "application/x-ndjson";
+        "~*^application/vnd\.elasticsearch\+json"      "application/json";
       }
       map $http_accept $accept_fixed {
         default $http_accept;
-        "~*(application/vnd\.elasticsearch\+\w+);\s*compatible-with=\d+" "$1; compatible-with=7";
+        "~*^application/vnd\.elasticsearch\+json"      "application/json";
       }
       server {
         listen 8080;
